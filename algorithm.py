@@ -55,7 +55,8 @@ class Sample(object):
             state (State): The current parsing state.
             transition (Transition): The transition action corresponding to the state.
         """
-        self._state = state
+        #WE NEED TO CHANGE THE DEFINITION OF STATE??
+        self._state = State(state.S.copy(), state.B.copy(), state.A.copy())
         self._transition = transition
 
     @property
@@ -115,7 +116,18 @@ class Sample(object):
 
                 Output: ['ROOT', 'Distribution', 'license', 'does', 'ROOT_UPOS', 'NOUN', 'NOUN', 'AUX']
         """
-        raise NotImplementedError
+        stack = self.state.S[-nstack_feats:] if nstack_feats else []
+        buffer = self.state.B[:nbuffer_feats] if nbuffer_feats else []
+
+        stack = [None] * (nstack_feats - len(stack)) + stack
+        buffer = buffer + [None] * (nbuffer_feats - len(buffer))
+
+        stack_forms = [token.form if token is not None else "<PAD>" for token in stack]
+        buffer_forms = [token.form if token is not None else "<PAD>" for token in buffer]
+        stack_upos = [token.upos if token is not None else "<PAD>" for token in stack]
+        buffer_upos = [token.upos if token is not None else "<PAD>" for token in buffer]
+
+        return stack_forms + buffer_forms + stack_upos + buffer_upos
     
 
     def __str__(self):
@@ -198,7 +210,9 @@ class ArcEager():
         Returns:
             bool: True if a LEFT-ARC transition is valid in the current state, False otherwise.
         """
-        raise NotImplementedError
+        #preconditions are: the dependant of s cannot have any other head (head uniqueness), s cannot be the root
+        s = state.S[-1]
+        return s.id != 0 and not any(dependent_id == s.id for _, _, dependent_id in state.A)
 
     def LA_is_correct(self, state: State) -> bool:
         """
@@ -213,7 +227,10 @@ class ArcEager():
         Returns:
             bool: True if a LEFT-ARC transition is the correct action in the current state, False otherwise.
         """
-        raise NotImplementedError
+        # is correct if head of number in stack is the corresponding id in the first token of the buffer
+        s = state.S[-1]
+        b = state.B[0]
+        return s.head == b.id
     
     def RA_is_correct(self, state: State) -> bool:
         """
@@ -228,7 +245,9 @@ class ArcEager():
         Returns:
             bool: True if a RIGHT-ARC transition is the correct action in the current state, False otherwise.
         """
-        raise NotImplementedError
+        s = state.S[-1]
+        b = state.B[0]
+        return b.head == s.id
 
     def RA_is_valid(self, state: State) -> bool:
         """
@@ -244,8 +263,11 @@ class ArcEager():
         Returns:
             bool: True if a RIGHT-ARC transition can be validly applied in the current state, False otherwise.
         """
-        raise NotImplementedError
-
+        #preconditions are: the first balue of the buffer is not a dependant (uniqueness of head), there is at least a value on stack and a value on buffer
+        s = state.S[-1]
+        b = state.B[0]
+        return b is not None and s is not None and not any(dependent_id == b.id for _, _, dependent_id in state.A)
+    
     def REDUCE_is_correct(self, state: State) -> bool:
         """
         Determines if applying a REDUCE transition is the correct action for the current parsing state.
@@ -265,7 +287,8 @@ class ArcEager():
         """
         #It is correct to do if there is no word in the state buffer  (state.B) which head is 
         #the word on the top of the stack (state.S[-1])
-        raise NotImplementedError
+        s = state.S[-1]
+        return not any(token_buffer.head == s.id for token_buffer in state.B)
 
     def REDUCE_is_valid(self, state: State) -> bool:
         """
@@ -281,7 +304,9 @@ class ArcEager():
         Returns:
             bool: True if a REDUCE transition is valid in the current state, False otherwise.
         """
-        raise NotImplementedError
+        #preconditions: token of the stack has already a head and stack is not empty
+        s = state.S[-1]
+        return any(dependent_id == s.id for _, _, dependent_id in state.A)
 
     def oracle(self, sent: list['Token']) -> list['Sample']:
         """
@@ -308,21 +333,30 @@ class ArcEager():
 
         #Applies the transition system until a final configuration state is reached
         while not self.final_state(state):
-            
+            s = state.S[-1]
+            b = state.B[0]
+            #since we override the state
             if self.LA_is_valid(state) and self.LA_is_correct(state):
+                transition = Transition(self.LA, s.dep)
                 #Add current state 'state' (the input) and the transition taken (the desired output) to the list of samples
+                samples.append(Sample(state, transition))
                 #Update the state by applying the LA transition using the function apply_transition
-                raise NotImplementedError
+                self.apply_transition(state,transition)
 
             elif self.RA_is_valid(state) and self.RA_is_correct(state):
+                transition = Transition(self.RA, b.dep)
                 #Add current state 'state' (the input) and the transition taken (the desired output) to the list of samples
+                samples.append(Sample(state, transition))
                 #Update the state by applying the RA transition using the function apply_transition
-                raise NotImplementedError
-
+                self.apply_transition(state,transition)
+            
             elif self.REDUCE_is_valid(state) and self.REDUCE_is_correct(state):
+                transition = Transition(self.REDUCE)
                 #Add current state 'state' (the input) and the transition taken (the desired output) to the list of samples
+                samples.append(Sample(state, transition))
                 #Update the state by applying the REDUCE transition using the function apply_transition
-                raise NotImplementedError
+                self.apply_transition(state,transition)
+
             else:
                 #If no other transiton can be applied, it's a SHIFT transition
                 transition = Transition(self.SHIFT)
@@ -368,19 +402,22 @@ class ArcEager():
             # LEFT-ARC transition logic: to be implemented
             # Add an arc to the state from the top of the buffer to the top of the stack
             # Remove from the state the top word from the stack
-            raise NotImplementedError
+            state.A.add((b.id, s.dep, s.id)) #in LA s is dependant so we extract the head from the buffer
+            del state.S[-1]
 
         elif t == self.RA and self.RA_is_valid(state): 
             # RIGHT-ARC transition
             # Add an arc to the state from the stack top to the buffer head with the specified dependency
             # Move from the state the buffer head to the stack
             # Remove from the state the first item from the buffer
-            raise NotImplementedError
+            state.A.add((s.id, b.dep, b.id)) #in RA b is dependant so we extract the head from the buffer
+            state.S.append(b)
+            del state.B[0] 
 
-        elif t == self.REDUCE and self.has_head(s, state.A): 
+        elif t == self.REDUCE and self.REDUCE_is_valid(state): 
             # REDUCE transition logic: to be implemented
             # Remove from state the word from the top of the stack
-            raise NotImplementedError
+            del state.S[-1]
 
         else:
             # SHIFT transition logic: Already implemented! Use it as a basis to implement the others
@@ -497,3 +534,8 @@ if __name__ == "__main__":
 
     # To display the created Sample instance
     print("Sample:\n", sample_instance)
+
+    #Checking pairs state-transition (there is an issue if storing state in the oracle in the sample directly, it only stores the last state for all transitions)
+    print("\n".join(f"{s.state}\nTransición: {s.transition}" for s in arc_eager.oracle(tree)))
+
+    print("state to feats:", sample_instance.state_to_feats())
