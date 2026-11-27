@@ -536,6 +536,6 @@ if __name__ == "__main__":
     print("Sample:\n", sample_instance)
 
     #Checking pairs state-transition (there is an issue if storing state in the oracle in the sample directly, it only stores the last state for all transitions)
-    print("\n".join(f"{s.state}\nTransición: {s.transition}" for s in arc_eager.oracle(tree)))
+    print("\n".join(f"{s.state}\nTransition: {s.transition}" for s in arc_eager.oracle(tree)))
 
     print("state to feats:", sample_instance.state_to_feats())
