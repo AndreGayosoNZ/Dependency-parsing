@@ -56,7 +56,7 @@ class Sample(object):
             transition (Transition): The transition action corresponding to the state.
         """
         #WE NEED TO CHANGE THE DEFINITION OF STATE??
-        self._state = State(state.S.copy(), state.B.copy(), state.A.copy())
+        self._state = state
         self._transition = transition
 
     @property
