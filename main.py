@@ -60,3 +60,37 @@ print ("\n ------ TODO: Implement the rest of the assignment ------")
 # 2. Specify the file path: path = "<YOUR_PATH_TO_OUTPUT_FILE>"
 # 3. Process the file: trees = postprocessor.postprocess(path)
 # 4. Save the processed trees to a new output file.
+
+
+# IMPLEMENTATION OF THE TODOs
+
+import sys
+from model import ParserMLP
+
+# 1. Training and development samples with the oracle
+# (each Sample stores a deepcopy of the state, see ArcEager.oracle)
+train_samples = [sample for tree in train_trees for sample in arc_eager.oracle(tree)]
+dev_samples = [sample for tree in dev_trees for sample in arc_eager.oracle(tree)]
+print(f"Training samples: {len(train_samples)} | Development samples: {len(dev_samples)}")
+print("Example of features of the first training sample:",
+      train_samples[0].state_to_feats(), "->", train_samples[0].transition)
+
+# 2. Model definition and training (verifying convergence on the development set)
+EPOCHS = int(sys.argv[1]) if len(sys.argv) > 1 else 15
+model = ParserMLP(word_emb_dim=200, hidden_dim=256, epochs=EPOCHS, batch_size=64)
+model.train(train_samples, dev_samples)
+
+# 3. TODO: Evaluation of transition and label accuracy on the development set
+#    (model.evaluate(dev_samples), to be implemented in model.py)
+
+# 4. Inference on the test set and output in CoNLL-U format
+OUTPUT_PATH = "test_output.conllu"
+predicted_trees = model.run(test_trees)
+reader.write_conllu_file(OUTPUT_PATH, predicted_trees)
+print(f"Predictions saved in {OUTPUT_PATH}")
+
+# 5. TODO: Post-processing of ill-formed trees with the PostProcessor (postprocessor.py)
+#    and saving the corrected trees to a new CoNLL-U file
+
+# 6. TODO: Official evaluation (UAS / LAS) with conll18_ud_eval.py,
+#    comparing the post-processed file with en_partut-ud-test_clean.conllu

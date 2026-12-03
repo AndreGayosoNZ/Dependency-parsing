@@ -1,3 +1,5 @@
+import copy
+from copy import deepcopy
 from state import State
 from conllu_token import Token
 
@@ -211,6 +213,8 @@ class ArcEager():
             bool: True if a LEFT-ARC transition is valid in the current state, False otherwise.
         """
         #preconditions are: the dependant of s cannot have any other head (head uniqueness), s cannot be the root
+        if not state.S or not state.B:
+            return False
         s = state.S[-1]
         return s.id != 0 and not any(dependent_id == s.id for _, _, dependent_id in state.A)
 
@@ -264,9 +268,10 @@ class ArcEager():
             bool: True if a RIGHT-ARC transition can be validly applied in the current state, False otherwise.
         """
         #preconditions are: the first balue of the buffer is not a dependant (uniqueness of head), there is at least a value on stack and a value on buffer
-        s = state.S[-1]
+        if not state.S or not state.B:
+            return False
         b = state.B[0]
-        return b is not None and s is not None and not any(dependent_id == b.id for _, _, dependent_id in state.A)
+        return not any(dependent_id == b.id for _, _, dependent_id in state.A)
     
     def REDUCE_is_correct(self, state: State) -> bool:
         """
@@ -305,6 +310,8 @@ class ArcEager():
             bool: True if a REDUCE transition is valid in the current state, False otherwise.
         """
         #preconditions: token of the stack has already a head and stack is not empty
+        if not state.S:
+            return False
         s = state.S[-1]
         return any(dependent_id == s.id for _, _, dependent_id in state.A)
 
@@ -339,21 +346,21 @@ class ArcEager():
             if self.LA_is_valid(state) and self.LA_is_correct(state):
                 transition = Transition(self.LA, s.dep)
                 #Add current state 'state' (the input) and the transition taken (the desired output) to the list of samples
-                samples.append(Sample(state, transition))
+                samples.append(Sample(copy.deepcopy(state), transition))
                 #Update the state by applying the LA transition using the function apply_transition
                 self.apply_transition(state,transition)
 
             elif self.RA_is_valid(state) and self.RA_is_correct(state):
                 transition = Transition(self.RA, b.dep)
                 #Add current state 'state' (the input) and the transition taken (the desired output) to the list of samples
-                samples.append(Sample(state, transition))
+                samples.append(Sample(copy.deepcopy(state), transition))
                 #Update the state by applying the RA transition using the function apply_transition
                 self.apply_transition(state,transition)
             
             elif self.REDUCE_is_valid(state) and self.REDUCE_is_correct(state):
                 transition = Transition(self.REDUCE)
                 #Add current state 'state' (the input) and the transition taken (the desired output) to the list of samples
-                samples.append(Sample(state, transition))
+                samples.append(Sample(copy.deepcopy(state), transition))
                 #Update the state by applying the REDUCE transition using the function apply_transition
                 self.apply_transition(state,transition)
 
@@ -361,7 +368,7 @@ class ArcEager():
                 #If no other transiton can be applied, it's a SHIFT transition
                 transition = Transition(self.SHIFT)
                 #Add current state 'state' (the input) and the transition taken (the desired output) to the list of samples
-                samples.append(Sample(state, transition))
+                samples.append(Sample(deepcopy(state), transition))
                 #Update the state by applying the SHIFT transition using the function apply_transition
                 self.apply_transition(state,transition)
 
@@ -402,7 +409,7 @@ class ArcEager():
             # LEFT-ARC transition logic: to be implemented
             # Add an arc to the state from the top of the buffer to the top of the stack
             # Remove from the state the top word from the stack
-            state.A.add((b.id, s.dep, s.id)) #in LA s is dependant so we extract the head from the buffer
+            state.A.add((b.id, dep, s.id)) #in LA s is dependant so we extract the head from the buffer
             del state.S[-1]
 
         elif t == self.RA and self.RA_is_valid(state): 
@@ -410,7 +417,7 @@ class ArcEager():
             # Add an arc to the state from the stack top to the buffer head with the specified dependency
             # Move from the state the buffer head to the stack
             # Remove from the state the first item from the buffer
-            state.A.add((s.id, b.dep, b.id)) #in RA b is dependant so we extract the head from the buffer
+            state.A.add((s.id, dep, b.id)) #in RA b is dependant so we extract the head from the buffer
             state.S.append(b)
             del state.B[0] 
 
