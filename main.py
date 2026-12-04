@@ -1,6 +1,8 @@
 
 from conllu_reader import ConlluReader
 from algorithm import ArcEager
+from postprocessor import PostProcessor
+from conll18_ud_eval import load_conllu_file, evaluate
 
 def read_file(reader, path, inference):
     trees = reader.read_conllu_file(path, inference)
@@ -10,6 +12,27 @@ def read_file(reader, path, inference):
         print (token)
     print ()
     return trees
+
+def print_uas_las_table(evaluation):
+    print("\nMetric     | Precision |    Recall |  F1 Score | AlignedAcc")
+    print("-----------+-----------+-----------+-----------+-----------")
+
+    for metric in ["UAS", "LAS"]:
+        score = evaluation[metric]
+
+        aligned_acc = (
+            f"{100 * score.aligned_accuracy:10.2f}"
+            if score.aligned_accuracy is not None
+            else ""
+        )
+
+        print("{:11}|{:10.2f} |{:10.2f} |{:10.2f} |{}".format(
+            metric,
+            100 * score.precision,
+            100 * score.recall,
+            100 * score.f1,
+            aligned_acc
+        ))
 
 
 """
@@ -80,8 +103,8 @@ EPOCHS = int(sys.argv[1]) if len(sys.argv) > 1 else 15
 model = ParserMLP(word_emb_dim=200, hidden_dim=256, epochs=EPOCHS, batch_size=64)
 model.train(train_samples, dev_samples)
 
-# 3. TODO: Evaluation of transition and label accuracy on the development set
-#    (model.evaluate(dev_samples), to be implemented in model.py)
+# 3. Evaluation of transition and label accuracy on the development set
+dev_results = model.evaluate(dev_samples)
 
 # 4. Inference on the test set and output in CoNLL-U format
 OUTPUT_PATH = "test_output.conllu"
@@ -89,8 +112,26 @@ predicted_trees = model.run(test_trees)
 reader.write_conllu_file(OUTPUT_PATH, predicted_trees)
 print(f"Predictions saved in {OUTPUT_PATH}")
 
-# 5. TODO: Post-processing of ill-formed trees with the PostProcessor (postprocessor.py)
+# 5. Post-processing of ill-formed trees with the PostProcessor (postprocessor.py)
 #    and saving the corrected trees to a new CoNLL-U file
+POSTPROCESSED_PATH = "test_output_postprocessed.conllu"
+postprocessor = PostProcessor()
+corrected_trees = postprocessor.postprocess(OUTPUT_PATH)
+reader.write_conllu_file(POSTPROCESSED_PATH, corrected_trees)
+print(f"Post-processed predictions saved in {POSTPROCESSED_PATH}")
 
 # 6. TODO: Official evaluation (UAS / LAS) with conll18_ud_eval.py,
 #    comparing the post-processed file with en_partut-ud-test_clean.conllu
+GOLD_PATH = "en_partut-ud-test_clean.conllu"
+
+#gold is the reference, system is the postprocessed model output
+gold_ud = load_conllu_file(GOLD_PATH)
+system_ud = load_conllu_file(POSTPROCESSED_PATH)
+
+#Evaluate using ud eval script
+evaluation = evaluate(gold_ud, system_ud)
+
+# Display results
+print("\n--- Dependency parsing evaluation ---")
+print_uas_las_table(evaluation)
+print()

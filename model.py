@@ -113,8 +113,32 @@ class ParserMLP:
         Parameters:
             samples (list[Sample]): A list of samples to evaluate the model's performance.
         """
-        # TODO: evaluation to be implemented
-        raise NotImplementedError
+        
+        #Check if the model has been trained
+        if self.model is None:
+            raise RuntimeError("The model must be trained before evaluating")
+
+        if len(samples) == 0:
+            raise ValueError("The evaluation set is empty. Cannot evaluate the model.")
+
+        #Convert samples to numeric arrays
+        Xw, Xp, ya, yd = self._samples_to_arrays(samples)
+
+        #Evaluate the model
+        results = self.model.evaluate(x = [Xw, Xp], y = [ya, yd], batch_size=self.batch_size, verbose=0, return_dict=True)
+
+        #Display the evaluation results
+        print("\n--- Model evaluation ---")
+        print("Evaluation samples:", len(samples))
+
+        print(f"Total loss:          {results['loss']:.4f}")
+        print(f"Action loss:         {results['action_loss']:.4f}")
+        print(f"Dependency loss:     {results['dep_loss']:.4f}")
+        print(f"Action accuracy:     {results['action_accuracy']:.2%}")
+        print(f"Dependency accuracy: {results['dep_accuracy']:.2%}")
+
+        # 5. Return results for further analysis
+        return results
     
     def run(self, sents: list['Token']):
         """
