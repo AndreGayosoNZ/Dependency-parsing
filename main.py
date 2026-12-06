@@ -3,6 +3,12 @@ from conllu_reader import ConlluReader
 from algorithm import ArcEager
 from postprocessor import PostProcessor
 from conll18_ud_eval import load_conllu_file, evaluate
+import tensorflow as tf
+
+#random seed for reproducibility
+SEED = 42
+tf.keras.utils.set_random_seed(SEED)
+tf.config.experimental.enable_op_determinism()
 
 def read_file(reader, path, inference):
     trees = reader.read_conllu_file(path, inference)

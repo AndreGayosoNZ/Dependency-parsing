@@ -64,6 +64,13 @@ class PostProcessor():
             for token in nodes_without_head:
                 tree[token].head = min_node_to_root
 
+            # Ensure consistency between HEAD and DEPREL
+            for token in tree[1:]:
+                if token.head == 0:
+                    token.dep = "root"
+                elif token.dep in ("_", "root"):
+                    token.dep = "dep"
+
                 
 
         return trees

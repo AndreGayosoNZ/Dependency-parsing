@@ -34,7 +34,7 @@ class ParserMLP:
         Feel free to add other parameters and functions you might need to create your model
     """
 
-    def __init__(self, word_emb_dim: int = 100, hidden_dim: int = 64, 
+    def __init__(self, word_emb_dim: int = 200, hidden_dim: int = 64, 
                  epochs: int = 1, batch_size: int = 64):
         """
         Initializes the ParserMLP class with the specified dimensions and training parameters.
