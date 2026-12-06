@@ -1,0 +1,6 @@
+__pycache__/
+*_complete.py
+*_mio.conllu
+exp_output*.conllu
+~$*
+*.docx

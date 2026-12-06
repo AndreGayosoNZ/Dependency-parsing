@@ -1,0 +1,5 @@
+model,word_emb,hidden,feats (stack+buffer),dropout,epochs run,best epoch,dev action acc,dev label acc,test UAS,test LAS
+A (base),200,256,2+2,0.3,4,1,87.08,83.83,78.08,70.51
+B (3+3 feats),200,256,3+3,0.3,4,1,87.42,83.77,78.58,70.39
+C (smaller),100,128,2+2,0.3,5,2,86.58,84.69,76.44,69.25
+D (dropout),200,256,2+2,0.5,4,1,86.72,83.05,77.32,69.31
